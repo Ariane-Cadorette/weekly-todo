@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Weekly To-Do List</title>
+
+<style>
+/* -----------------------------
+   Basic page styling
+------------------------------*/
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+}
+
+body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    background:#f5f5f7;
+    color:#333;
+    padding:20px;
+}
+
+h1{
+    text-align:center;
+    margin-bottom:20px;
+    font-weight:600;
+}
+
+/* Weekly grid */
+.week{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(260px,1fr));
+    gap:16px;
+}
+
+/* Card for each day */
+.day{
+    background:white;
+    border-radius:16px;
+    padding:15px;
+    box-shadow:0 5px 15px rgba(0,0,0,.08);
+}
+
+.day h2{
+    margin-bottom:10px;
+    font-size:20px;
+}
+
+/* Input row */
+.input-row{
+    display:flex;
+    gap:8px;
+    margin-bottom:12px;
+}
+
+.input-row input{
+    flex:1;
+    padding:10px;
+    border:1px solid #ddd;
+    border-radius:8px;
+}
+
+.input-row button{
+    padding:10px 14px;
+    border:none;
+    background:#222;
+    color:white;
+    border-radius:8px;
+    cursor:pointer;
+}
+
+/* Task list */
+ul{
+    list-style:none;
+}
+
+/* Individual task */
+.task{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding:8px 0;
+    border-bottom:1px solid #eee;
+}
+
+.task:last-child{
+    border-bottom:none;
+}
+
+.task span{
+    flex:1;
+    word-break:break-word;
+}
+
+.completed{
+    text-decoration:line-through;
+    color:#999;
+}
+
+/* Buttons */
+.edit-btn,
+.delete-btn{
+    border:none;
+    background:none;
+    cursor:pointer;
+    font-size:18px;
+}
+
+/* iPhone friendliness */
+button,
+input{
+    font-size:16px;
+}
+
+/* Small screen spacing */
+@media(max-width:600px){
+    body{
+        padding:12px;
+    }
+
+    h1{
+        font-size:28px;
+    }
+}
+
+</style>
+</head>
+<body>
+
+<h1>Weekly To-Do List</h1>
+
+<!--
+The weekly grid gets built automatically
+using JavaScript.
+-->
+<div class="week" id="week"></div>
+
+<script>
+
+/* -----------------------------------------
+   Days of the week
+------------------------------------------*/
+
+const days = [
+"Monday",
+"Tuesday",
+"Wednesday",
+"Thursday",
+"Friday",
+"Saturday",
+"Sunday"
+];
+
+/* -----------------------------------------
+   Load saved data from localStorage.
+   If nothing exists yet, create an empty object.
+------------------------------------------*/
+
+let tasks = JSON.parse(localStorage.getItem("weeklyTasks")) || {};
+
+/* -----------------------------------------
+   Save tasks into browser storage.
+------------------------------------------*/
+
+function saveTasks(){
+    localStorage.setItem("weeklyTasks",JSON.stringify(tasks));
+}
+
+/* -----------------------------------------
+   Create the weekly layout.
+------------------------------------------*/
+
+function renderWeek(){
+
+    const week = document.getElementById("week");
+    week.innerHTML="";
+
+    days.forEach(day=>{
+
+        // Make sure each day exists
+        if(!tasks[day]){
+            tasks[day]=[];
+        }
+
+        // Create card
+        const card=document.createElement("div");
+        card.className="day";
+
+        card.innerHTML=`
+            <h2>${day}</h2>
+
+            <div class="input-row">
+                <input placeholder="Add task..." id="input-${day}">
+                <button onclick="addTask('${day}')">+</button>
+            </div>
+
+            <ul id="list-${day}"></ul>
+        `;
+
+        week.appendChild(card);
+
+        renderTasks(day);
+
+    });
+
+}
+
+/* -----------------------------------------
+   Display tasks for one day.
+------------------------------------------*/
+
+function renderTasks(day){
+
+    const list=document.getElementById("list-"+day);
+
+    if(!list) return;
+
+    list.innerHTML="";
+
+    tasks[day].forEach((task,index)=>{
+
+        const li=document.createElement("li");
+        li.className="task";
+
+        li.innerHTML=`
+
+        <input type="checkbox"
+        ${task.done ? "checked":""}
+        onchange="toggleDone('${day}',${index})">
+
+        <span class="${task.done ? "completed":""}">
+        ${task.text}
+        </span>
+
+        <button class="edit-btn"
+        onclick="editTask('${day}',${index})">
+        ✏️
+        </button>
+
+        <button class="delete-btn"
+        onclick="deleteTask('${day}',${index})">
+        🗑️
+        </button>
+
+        `;
+
+        list.appendChild(li);
+
+    });
+
+}
+
+/* -----------------------------------------
+   Add a task
+------------------------------------------*/
+
+function addTask(day){
+
+    const input=document.getElementById("input-"+day);
+
+    const text=input.value.trim();
+
+    if(text==="") return;
+
+    tasks[day].push({
+        text:text,
+        done:false
+    });
+
+    input.value="";
+
+    saveTasks();
+
+    renderTasks(day);
+
+}
+
+/* -----------------------------------------
+   Mark complete/incomplete
+------------------------------------------*/
+
+function toggleDone(day,index){
+
+    tasks[day][index].done=!tasks[day][index].done;
+
+    saveTasks();
+
+    renderTasks(day);
+
+}
+
+/* -----------------------------------------
+   Delete task
+------------------------------------------*/
+
+function deleteTask(day,index){
+
+    tasks[day].splice(index,1);
+
+    saveTasks();
+
+    renderTasks(day);
+
+}
+
+/* -----------------------------------------
+   Edit task
+------------------------------------------*/
+
+function editTask(day,index){
+
+    const current=tasks[day][index].text;
+
+    const updated=prompt("Edit task:",current);
+
+    if(updated===null) return;
+
+    if(updated.trim()==="") return;
+
+    tasks[day][index].text=updated.trim();
+
+    saveTasks();
+
+    renderTasks(day);
+
+}
+
+/* -----------------------------------------
+   Allow pressing Enter to add a task.
+------------------------------------------*/
+
+document.addEventListener("keydown",function(e){
+
+    if(e.key==="Enter"){
+
+        const active=document.activeElement;
+
+        if(active.tagName==="INPUT" && active.id.startsWith("input-")){
+
+            const day=active.id.replace("input-","");
+
+            addTask(day);
+
+        }
+
+    }
+
+});
+
+/* -----------------------------------------
+   Start the app
+------------------------------------------*/
+
+renderWeek();
+
+</script>
+
+</body>
+</html>
